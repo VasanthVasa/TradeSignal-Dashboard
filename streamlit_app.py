@@ -31,6 +31,34 @@ elif page in ['Insider analytics','Institutional analytics']:
 elif page=='SEC monitor':
  a=df('filings'); st.metric('Processed filings in snapshot',len(a)); forms=st.multiselect('Form',sorted(a.form.unique()),default=sorted(a.form.unique())); st.dataframe(a[a.form.isin(forms)],use_container_width=True,hide_index=True); st.subheader('Verified institutional replay'); st.write(d['replay']['manager_name'],d['replay']['report_date']); st.dataframe(pd.DataFrame(d['replay']['changes']),hide_index=True); st.markdown('[Original SEC filing]('+d['replay']['filing_url']+')'); st.caption('Replay of a previously published filing, not a new live alert.')
 elif page=='Performance':
- a=df('spark'); st.plotly_chart(px.bar(a,x='experiment',y=['baseline_median_seconds','optimized_median_seconds'],barmode='group',title='Spark median runtime (seconds)'),use_container_width=True); st.dataframe(a,hide_index=True); b=df('athena'); st.plotly_chart(px.bar(b,x='experiment',y=['baseline_median_mb','optimized_median_mb'],barmode='group',title='Athena median scan (MB)'),use_container_width=True); st.dataframe(b,hide_index=True); st.caption('Three repetitions per variant. Partitioning reduced scan bytes but increased runtime. Cache materialization excluded from cached query timing.')
+ a=df('spark')
+ labels={
+  '01_csv_vs_parquet':('CSV vs Parquet','CSV','Parquet'),
+  '02_partitioning':('Year partitioning','Unpartitioned Parquet','Year-partitioned Parquet'),
+  '03_cache':('Caching','No Cache','With Cache'),
+  '04_join_strategy':('Join strategy','Sort-Merge Join','Broadcast Hash Join'),
+ }
+ import plotly.graph_objects as go
+ names=[labels.get(x,(x,'Baseline','Optimized')) for x in a['experiment']]
+ fig=go.Figure()
+ for i,(variant,column,color) in enumerate([
+  ('Baseline','baseline_median_seconds','#0050B3'),
+  ('Optimized','optimized_median_seconds','#55A9E8')
+ ]):
+  methods=[x[i+1] for x in names]
+  fig.add_bar(name=variant,x=[x[0] for x in names],y=a[column],
+              marker_color=color,text=methods,textposition='outside',
+              cliponaxis=False,customdata=methods,
+              hovertemplate='%{customdata}<br>%{y:.4f} seconds<extra></extra>')
+ fig.update_layout(barmode='group',title='Spark median runtime (seconds)',
+                   yaxis_title='Median runtime (seconds)',xaxis_title='Experiment',
+                   uniformtext=dict(minsize=9,mode='show'),
+                   yaxis=dict(range=[0,max(a['baseline_median_seconds'].max(),a['optimized_median_seconds'].max())*1.25]))
+ st.plotly_chart(fig,use_container_width=True)
+ display=a.copy()
+ display['baseline_method']=[x[1] for x in names]
+ display['optimized_method']=[x[2] for x in names]
+ st.dataframe(display,hide_index=True)
+ b=df('athena'); st.plotly_chart(px.bar(b,x='experiment',y=['baseline_median_mb','optimized_median_mb'],barmode='group',title='Athena median scan (MB)'),use_container_width=True); st.dataframe(b,hide_index=True); st.caption('Three repetitions per variant. Partitioning reduced scan bytes but increased runtime. Cache materialization excluded from cached query timing.')
 else:
  st.subheader('Historical batch workflow'); st.graphviz_chart('digraph { rankdir=LR; Sources -> Bronze -> Silver -> Gold -> Catalog -> Athena; }'); st.subheader('Near-real-time workflow'); st.graphviz_chart('digraph { rankdir=LR; EventBridge -> Discovery -> SQS -> Processor -> SNS; Processor -> S3; Gold -> Processor; DynamoDB -> Processor; Finnhub -> Processor; }'); st.subheader('Logical dataset lineage'); st.graphviz_chart('digraph { rankdir=LR; insider_transactions -> insider_analytics; institutional_holdings -> quarterly_positions -> holdings_changes -> institutional_return_analytics; CUSIP_mapping -> institutional_return_analytics; stock_prices -> stock_returns; stock_returns -> insider_analytics; stock_returns -> institutional_return_analytics; insider_analytics -> insider_clusters -> combined_signals; institutional_return_analytics -> combined_signals; combined_signals -> dashboard_aggregations; }'); st.write('Individual Glue jobs completed; Step Functions deployed and definition validated, full execution not tested. Insider and institutional replay emails verified. EventBridge last known disabled. Diagrams are logical lineage, not automatically captured execution traces.')
