@@ -18,15 +18,12 @@ def annual_chart(fig, start, end):
 st.title('TradeSignal | SEC Filing Intelligence')
 st.caption('UMKC • Principles of Big Data Management • Group 4')
 st.info('AWS export snapshot: '+d['exported_at']+' UTC offset shown. Not a live connection or investment recommendation.')
-page=st.sidebar.radio('Explore',['Overview','Market coverage','Insider analytics','Institutional analytics','Combined signals','SEC monitor','Performance','Pipeline & lineage'])
+page=st.sidebar.radio('Explore',['Overview','Insider analytics','Institutional analytics','Combined signals','SEC monitor','Performance','Pipeline & lineage'])
 if page=='Overview':
  for c,(label,v) in zip(st.columns(4),[('Source records','192.25M'),('Stock & ETF tickers','13,405'),('Insider events','3.28M'),('Institutional changes','74.44M')]): c.metric(label,v)
  a=pd.DataFrame({'Source':['SEC Insider (2006–2026)','SEC 13F (2013–2026)','Stock Prices (1962–2026)'],'Records':[37937561,125937801,28380357]}); st.plotly_chart(px.bar(a,x='Source',y='Records',color='Source'),use_container_width=True)
  st.caption('Stock prices cover 1962–2026; the main research period is 2006–2026. SEC 13F years refer to filing archive coverage. 2026 is partial-year data.')
  st.write('137 SEC archives • 18.87 GiB extracted • 45 catalog tables. Counts are source table rows, not unique trades.')
-elif page=='Market coverage':
- a=df('stock_return_coverage'); h=st.selectbox('Trading sessions',[1,7,30,90]); st.plotly_chart(annual_chart(px.line(a,x='year',y=f'coverage_percent_{h}d',markers=True,title='Abnormal return coverage (%)'),2006,2026),use_container_width=True); st.dataframe(a,use_container_width=True)
- st.caption('Raw market price series excluded from public distribution; price adjustment remains unverified.')
 elif page in ['Insider analytics','Institutional analytics']:
  insider=page.startswith('Insider'); a=df('insider_watchlist_summary' if insider else 'institutional_watchlist_summary'); cat='direction' if insider else 'change_type'; ticker=st.selectbox('Ticker',sorted(a.ticker.unique())); h=st.selectbox('Trading sessions',[1,7,30,90]); a=a[a.ticker==ticker]; st.plotly_chart(annual_chart(px.bar(a,x='year',y='records',color=cat,barmode='group',title='Reported event counts'),2006 if insider else 2013,2026),use_container_width=True); st.plotly_chart(annual_chart(px.line(a,x='year',y=f'mean_ar_{h}d_pct',color=cat,markers=True,title='Exploratory mean abnormal return (%)'),2006 if insider else 2013,2026),use_container_width=True); st.dataframe(a,use_container_width=True); st.warning('Returns are exploratory: historical identity and corporate-action adjustments are unverified; extreme price anomalies and missing matches may bias results.')
  if not insider:
